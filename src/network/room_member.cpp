@@ -1,6 +1,6 @@
 // Copyright 2017 Citra Emulator Project
 // Licensed under GPLv2 or any later version
-// Refer to the license.txt file included.
+// Refer to the misc/licenses/gplv2.txt file included.
 
 #include <algorithm>
 #include <atomic>
@@ -14,6 +14,7 @@
 #include "network/room_member.h"
 #include "core/zip_pass.h"
 #include "common/file_util.h"
+#include "core/hle/service/am/am.h"
 #include "core/loader/ncch.h"
 
 namespace Network {

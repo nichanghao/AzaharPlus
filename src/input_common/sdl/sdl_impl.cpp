@@ -1,6 +1,6 @@
-// Copyright Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the license.txt file included.
+// Copyright 2018-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <atomic>
@@ -98,6 +98,24 @@ struct _SDL_GameController {
 namespace InputCommon {
 
 namespace SDL {
+
+// Helper class that enforces a proper lock order with SDL internal joystick lock.
+class JoystickMapLock {
+public:
+    explicit JoystickMapLock(std::mutex& mutex_) : mutex{mutex_} {
+        SDL_LockJoysticks();
+        mutex.lock();
+    }
+    ~JoystickMapLock() {
+        mutex.unlock();
+        SDL_UnlockJoysticks();
+    }
+    JoystickMapLock(const JoystickMapLock&) = delete;
+    JoystickMapLock& operator=(const JoystickMapLock&) = delete;
+
+private:
+    std::mutex& mutex;
+};
 
 static std::string GetGUID(SDL_Joystick* joystick) {
     SDL_JoystickGUID guid = SDL_JoystickGetGUID(joystick);
@@ -238,7 +256,7 @@ struct SDLJoystickDeleter {
  */
 std::shared_ptr<std::vector<std::shared_ptr<SDLJoystick>>> SDLState::GetJoysticksByGUID(
     const std::string& guid) {
-    std::lock_guard lock{joystick_map_mutex};
+    JoystickMapLock lock{joystick_map_mutex};
     if (guid.empty() || guid == "0") {
         return joystick_vector;
     } else {
@@ -260,7 +278,7 @@ std::shared_ptr<std::vector<std::shared_ptr<SDLJoystick>>> SDLState::GetJoystick
  */
 std::shared_ptr<SDLJoystick> SDLState::GetSDLJoystickBySDLID(SDL_JoystickID sdl_id) {
     // rewriting this method, the old version was more fragile
-    std::lock_guard lock{joystick_map_mutex};
+    JoystickMapLock lock{joystick_map_mutex};
 
     for (auto& [guid, joystick_list] : joystick_map) {
         for (auto& joystick : *joystick_list) {
@@ -350,7 +368,6 @@ Common::ParamPackage SDLState::GetSDLControllerAnalogBindByGUID(
 void SDLState::InitJoystick(int joystick_index) {
     SDL_Joystick* sdl_joystick = nullptr;
     SDL_GameController* sdl_gamecontroller = nullptr;
-
     if (SDL_IsGameController(joystick_index)) {
         sdl_gamecontroller = SDL_GameControllerOpen(joystick_index);
         if (sdl_gamecontroller) {
@@ -359,7 +376,6 @@ void SDLState::InitJoystick(int joystick_index) {
     } else {
         sdl_joystick = SDL_JoystickOpen(joystick_index);
     }
-
     if (!sdl_joystick) {
         LOG_ERROR(Input, "failed to open joystick {}, with error: {}", joystick_index,
                   SDL_GetError());
@@ -367,10 +383,9 @@ void SDLState::InitJoystick(int joystick_index) {
     }
     const std::string guid = GetGUID(sdl_joystick);
 
-    std::lock_guard lock{joystick_map_mutex};
+    JoystickMapLock lock{joystick_map_mutex};
     if (joystick_map.find(guid) == joystick_map.end()) {
         auto joystick = std::make_shared<SDLJoystick>(guid, 0, sdl_joystick, sdl_gamecontroller);
-        joystick->EnableMotion();
         auto vec = std::make_shared<std::vector<std::shared_ptr<SDLJoystick>>>();
         vec->emplace_back(joystick);
         joystick_map[guid] = vec;
@@ -383,13 +398,11 @@ void SDLState::InitJoystick(int joystick_index) {
                                  [](const auto& joystick) { return !joystick->GetSDLJoystick(); });
     if (it != joystick_guid_list->end()) {
         (*it)->SetSDLJoystick(sdl_joystick, sdl_gamecontroller);
-        (*it)->EnableMotion();
         joystick_vector->emplace_back(*it);
         return;
     }
     const int port = static_cast<int>(joystick_guid_list->size());
     auto joystick = std::make_shared<SDLJoystick>(guid, port, sdl_joystick, sdl_gamecontroller);
-    joystick->EnableMotion();
     joystick_guid_list->emplace_back(joystick);
     joystick_vector->emplace_back(joystick);
 }
@@ -455,7 +468,7 @@ void SDLState::HandleGameControllerEvent(const SDL_Event& event) {
 }
 
 void SDLState::CloseJoysticks() {
-    std::lock_guard lock{joystick_map_mutex};
+    JoystickMapLock lock{joystick_map_mutex};
     joystick_map.clear();
     joystick_vector->clear();
 }
@@ -523,7 +536,14 @@ public:
     bool GetStatus() const override {
         if (port >= 0 && joysticks && static_cast<int>(joysticks->size()) > port &&
             joysticks->at(port)) {
-            return joysticks->at(port)->GetAxis(axis, isController);
+
+            float axis_value = joysticks->at(port)->GetAxis(axis, isController);
+            if (trigger_if_greater && axis_value > threshold)
+                return true;
+            else if (!trigger_if_greater && axis_value < threshold)
+                return true;
+            else
+                return false;
         }
         for (const auto& joystick : *joysticks) {
             if (!joystick)
@@ -816,7 +836,8 @@ SDLState::SDLState() {
             using namespace std::chrono_literals;
             while (initialized) {
                 SDL_PumpEvents();
-                std::this_thread::sleep_for(10ms);
+                // Pump faster if there are controllers connected to reduce missed inputs per frame.
+                std::this_thread::sleep_for(SDL_NumJoysticks() > 0 ? 1ms : 10ms);
             }
         });
     }
@@ -846,10 +867,13 @@ SDLState::~SDLState() {
 Common::ParamPackage SDLEventToButtonParamPackage(SDLState& state, const SDL_Event& event,
                                                   const bool down = false) {
     Common::ParamPackage params({{"engine", "sdl"}});
+    // we need to track if this is a press or release
     if (down) {
         params.Set("down", "1");
+    } else {
+        params.Erase("down");
     }
-    // is it safe to always use event.jhat.which here regardless of event type?
+
     auto joystick = state.GetSDLJoystickBySDLID(event.jhat.which);
     if (!joystick)
         return {};
@@ -904,20 +928,30 @@ Common::ParamPackage SDLEventToButtonParamPackage(SDLState& state, const SDL_Eve
         params.Set("guid", joystick->GetGUID());
         params.Set("hat", event.jhat.hat);
         switch (event.jhat.value) {
+        // if the received motion is up, down, left, or right
+        // then it will be marked as "down" above and we need to store which
+        // button is pressed
         case SDL_HAT_UP:
             params.Set("direction", "up");
+            joystick->current_hat_down = "up";
             break;
         case SDL_HAT_DOWN:
             params.Set("direction", "down");
+            joystick->current_hat_down = "down";
             break;
         case SDL_HAT_LEFT:
             params.Set("direction", "left");
+            joystick->current_hat_down = "left";
             break;
         case SDL_HAT_RIGHT:
             params.Set("direction", "right");
+            joystick->current_hat_down = "right";
             break;
+        // if the hat is now centered, we will interpret that as releasing
+        // the previously pressed button and clear the hat state
         case SDL_HAT_CENTERED:
-            params.Set("direction", "centered");
+            params.Set("direction", joystick->current_hat_down);
+            joystick->current_hat_down = "";
             break;
         default:
             return {};
@@ -992,6 +1026,7 @@ public:
                 value = event.caxis.value;
                 timestamp = event.caxis.timestamp;
                 value = event.caxis.value;
+                axis_center_value[id][axis] = 0;
                 controller = true;
                 [[fallthrough]];
             }
@@ -1012,19 +1047,15 @@ public:
                     // starting a new movement.
                     axisStartTimestamps[id][axis] = event.jaxis.timestamp;
                     axis_event_count[id][axis] = 1;
-                    if (IsAxisAtExtreme(value)) {
-                        // a single event with a value right at the extreme.
-                        // Assume this is a digital "axis" and send the down
-                        // signal with center set to 0.
-                        if (controller) {
-                            event.caxis.value = std::copysign(32767, value);
-                        } else {
-                            event.jaxis.value = std::copysign(32767, value);
-                        }
-                        axis_center_value[id][axis] = 0;
+                    if (axis_center_value.contains(id) && axis_center_value[id].contains(axis) &&
+                        IsAxisAtExtreme(value)) {
+                        // a single event with a value at the extreme after we
+                        // have established the center value. Must be a digital axis press.
+                        event.caxis.value = std::copysign(32767, value);
                         return SDLEventToButtonParamPackage(state, event, true);
                     }
-                    // otherwise, this is our first event, identify the center
+                    // otherwise, this is our first event ever on this axis,
+                    // so assume we are near the center
                     if (value < -28000)
                         axis_center_value[id][axis] = -32768;
                     else if (value > 28000)
@@ -1036,12 +1067,21 @@ public:
                     break;
                 } else {
                     axis_event_count[id][axis]++;
-                    // only two events, second one at center, means this is a digital release
-                    if (axis_event_count[id][axis] == 2 && IsAxisAtCenter(value, id, axis) &&
-                        IsAxisAtExtreme(axis_memory[id][axis])) {
-                        // send the up signal for this digital axis, and clear.
+                    if (axis_event_count[id][axis] == 2 && IsAxisAtPole(value) &&
+                        IsAxisAtPole(axis_memory[id][axis])) {
+                        // if there are two events and both are at poles, the only reasonable
+                        // way that happens is if this is the second half of a digital axis release.
+                        // So treat this as a release and make sure this is recorded as the center
                         axis_event_count[id][axis] = 0;
-                        axis_memory[id][axis] = 0;
+                        if (!IsAxisAtCenter(value, id, axis)) {
+                            // fix the center value
+                            if (value > 28000)
+                                axis_center_value[id][axis] = 32767;
+                            else if (value < -28000)
+                                axis_center_value[id][axis] = -32768;
+                            else
+                                axis_center_value[id][axis] = 0;
+                        }
                         return SDLEventToButtonParamPackage(state, event, false);
                     }
                     if (IsAxisAtCenter(value, id, axis) &&
@@ -1054,7 +1094,7 @@ public:
                             event.jaxis.value = static_cast<Sint16>(std::copysign(
                                 32767, axis_memory[id][axis] - axis_center_value[id][axis]));
                         }
-                        axis_memory[id][axis] = 0;
+                        axis_memory[id][axis] = axis_center_value[id][axis];
                         axis_event_count[id][axis] = 0;
                         return SDLEventToButtonParamPackage(state, event, false);
                     } else if (IsAxisAtCenter(axis_memory[id][axis], id, axis) &&
@@ -1091,6 +1131,8 @@ public:
                 break;
             }
             case SDL_JOYHATMOTION: {
+                // send this as a pressed signal for every motion but SDL_HAT_CENTERED, which
+                // we will interpret as a release
                 return SDLEventToButtonParamPackage(state, event,
                                                     event.jhat.value != SDL_HAT_CENTERED);
                 break;
@@ -1102,7 +1144,8 @@ public:
 
 private:
     bool IsAxisAtCenter(int16_t value, SDL_JoystickID id, uint8_t axis) {
-        return std::abs(value - axis_center_value[id][axis]) < 367;
+        return axis_center_value[id].contains(axis) &&
+               std::abs(value - axis_center_value[id][axis]) < 367;
     }
 
     bool IsAxisPastThreshold(int16_t value, SDL_JoystickID id, uint8_t axis) {
@@ -1110,7 +1153,11 @@ private:
     }
 
     bool IsAxisAtExtreme(int16_t value) {
-        return std::abs(value) > 32766;
+        return std::abs(value) > 32300;
+    }
+
+    bool IsAxisAtPole(int16_t value) {
+        return IsAxisAtExtreme(value) || std::abs(value) < 367;
     }
 
     /** Holds the first received value for the axis. Used to
@@ -1207,6 +1254,19 @@ SDLState::Pollers SDLState::GetPollers(InputCommon::Polling::DeviceType type) {
     }
 
     return pollers;
+}
+
+void SDLState::GetSystemBatteryState(float& percentage, bool& charging) {
+    int battery_percent;
+    const SDL_PowerState power_state = SDL_GetPowerInfo(nullptr, &battery_percent);
+
+    if (battery_percent >= 0) {
+        percentage = static_cast<float>(battery_percent) / 100.0f;
+    } else {
+        percentage = 1.0f;
+    }
+
+    charging = power_state != SDL_POWERSTATE_ON_BATTERY;
 }
 
 } // namespace SDL

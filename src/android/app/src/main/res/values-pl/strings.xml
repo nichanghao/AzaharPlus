@@ -25,7 +25,6 @@
     <string name="select_games_folder">Wybierz folder aplikacji</string>
     <string name="select_games_folder_description">Pozwala Azahar rozszerzyć listę aplikacji.</string>
     <string name="about">O</string>
-    <string name="citra_description">Emulator 3DS na licencji open source</string>
     <string name="about_description">Wersja kompilacji, kredyty i nie tylko</string>
     <string name="games_dir_selected">Wybrano katalog z aplikacjami</string>
     <string name="select_citra_user_folder_home_description">Zmienia pliki, których Azahar używa do ładowania aplikacji</string>
@@ -60,12 +59,9 @@
     <string name="done">Gotowe</string>
     <string name="done_description">Wszystko jest już gotowe.\nŻyczymy miłego korzystania z emulatora!</string>
     <string name="text_continue">Kontynuuj</string>
-    <string name="notifications">Powiadomienia</string>
-    <string name="notifications_description">Zezwól na powiadomienia naciskając przycisk poniżej.</string>
     <string name="give_permission">Udzielenie zgody</string>
     <string name="notification_warning">Pominąć udzielanie zgody na powiadomienie?</string>
     <string name="notification_warning_description">Azahar nie będzie w stanie powiadomić cię o ważnych informacjach.</string>
-    <string name="filesystem_permission_warning">Brak uprawnień</string>
     <string name="filesystem_permission_warning_description">Azahar wymaga uprawnień do zarządzania plikami na tym urządzeniu w celu przechowywania i zarządzania swoimi danymi. \n\nPrzed kontynuowaniem należy przyznać uprawnienia „System plików”.</string>
     <string name="camera_permission">Kamera</string>
     <string name="camera_permission_description">Udziel poniższych uprawnień kamery, aby emulować kamerę 3DS.</string>
@@ -140,7 +136,6 @@
     <string name="button_turbo">Turbo</string>
     <string name="input_message_analog_only">Ten kontroler musi być powiązany z drążkiem analogowym gamepada lub z krzyżakiem!</string>
     <string name="input_message_button_only">Ten kontroler musi być powiązany z przyciskiem gamepada!</string>
-    <string name="turbo_limit_hotkey">Prędkość Turbo</string>
     <string name="turbo_enabled_toast">Prędkość Turbo włączona</string>
     <string name="turbo_disabled_toast">Prędkość Turbo wyłączona</string>
     <!-- System files strings -->
@@ -376,8 +371,6 @@
     <string name="off">Wyłączone</string>
     <string name="install">Zainstaluj</string>
     <string name="delete">Usuń</string>
-    <string name="reset_all_settings">Przywrócić wszystkie ustawienia?</string>
-    <string name="reset_all_settings_description">Wszystkie ustawienia zaawansowane zostaną przywrócone do konfiguracji domyślnej. Nie będzie można tego cofnąć.</string>
     <string name="settings_reset">Przywracanie ustawień</string>
     <string name="select_rtc_date">Wybierz datę RTC</string>
     <string name="select_rtc_time">Wybierz czas RTC</string>
@@ -408,11 +401,9 @@
     <string name="preferences_debug">Debug</string>
     <string name="preferences_theme">Motyw i kolor</string>
     <string name="preferences_layout">Układ</string>
-
     <!-- ROM loading errors -->
     <string name="loader_error_generic_title">Wystąpił błąd podczas ładowania aplikacji</string>
     <string name="loader_error_invalid_format">Nieprawidłowy format aplikacji</string>
-    <string name="loader_error_invalid_format_description"><![CDATA[Format pliku aplikacji nie jest obsługiwany.<br>Upewnij się, że używasz jednego z obsługiwanych formatów plików:<ul><li>Obrazy kartridża: <b>.cci/.zcci/.3ds</b></li><li>Archiwa instalacyjne: <b>.cia/.zcia</b></li><li>Tytuły homebrew: <b>.3dsx/.z3dsx</b></li><li>Pliki NCCH: <b>.cxi/.zcxi/.app</li><li>Pliki ELF: <b>.elf/.axf</b></li></ul>]]></string>
     <string name="loader_error_invalid_system_mode">Nieprawidłowy moduł systemu</string>
     <string name="loader_error_invalid_system_mode_description">Aplikacje dostępne wyłącznie na konsoli New 3DS nie mogą być uruchamiane bez włączenia trybu New 3DS.</string>
     <string name="loader_error_applying_patches">Błąd podczas instalowania łatki</string>
@@ -422,7 +413,6 @@
     <string name="loader_error_encrypted_description"><![CDATA[Azahar nie obsługuje zaszyfrowanych plików ROM. Więcej informacji znajdziesz na naszym <a href=\"https://azahar-emu.org/blog/game-loading-changes/\">blogu</a>.]]></string>
     <string name="loader_error_file_not_found">Plik ROMu nie istnieje</string>
     <string name="no_game_present">Brak gry do uruchomienia!</string>
-
     <string name="loader_error_generic">Wystąpił błąd podczas ładowania pamięci ROM: \"%s (%d)\"</string>
     <string name="core_error_success">Sukces</string>
     <string name="core_error_not_initialized">Nie zainicjowano</string>
@@ -439,10 +429,8 @@
     <string name="core_error_artic_disconnected">Odłączono Artic Base</string>
     <string name="core_error_n3ds_application">Aplikacja jest dostępna wyłącznie na konsolę New 3DS</string>
     <string name="core_error_core_exception_raised">Wystąpił błąd rdzenia</string>
-    <string name="core_error_memory_exception_raised">Wystąpił błąd pamięci</string>
     <string name="core_error_shutdown_requested">Prośba o zamknięcie</string>
     <string name="core_error_unknown">Nieznany błąd</string>
-
     <!-- Emulation Menu -->
     <string name="emulation_menu_help">Naciśnij przycisk Wstecz, aby przejść do menu.</string>
     <string name="emulation_save_state">Zapisz stan</string>
@@ -584,7 +572,6 @@
     <string name="unsupported_encrypted">Nieobsługiwana zaszyfrowana aplikacja</string>
     <string name="invalid_system_mode">Nieprawidłowy moduł systemu</string>
     <string name="invalid_system_mode_message">Aplikacje dostępne wyłącznie na konsoli New 3DS nie mogą być uruchamiane bez włączenia trybu New 3DS.</string>
-
     <!-- Disk Shader Cache -->
     <string name="preparing_shaders">Przygotowanie shaderów</string>
     <string name="building_shaders">Tworzenie%s</string>
@@ -677,8 +664,6 @@
     <string name="cia_install_error_encrypted">\"%s\" musi zostać odszyfrowany przed użyciem w Azahar. Wymagany jest rzeczywisty 3DS.</string>
     <string name="cia_install_error_unknown">Wystąpił nieznany błąd podczas instalacji \"%s”.\n Więcej informacji można znaleźć w dzienniku.</string>
 
-    <!-- Memory Sizes -->
-    <string name="memory_formatted">%1$s %2$s</string>
     <string name="memory_byte">Byte</string>
     <string name="memory_byte_shorthand">B</string>
     <string name="memory_kilobyte">KB</string>
@@ -705,15 +690,6 @@
     <!-- Black backgrounds theme -->
     <string name="use_black_backgrounds">Czarne tło</string>
     <string name="use_black_backgrounds_description">W przypadku korzystania z ciemnego motywu należy stosować czarne tło.</string>
-
-    <!-- Region names -->
-    <string name="system_region_jpn">JPN</string>
-    <string name="system_region_usa">USA</string>
-    <string name="system_region_eur">EUR</string>
-    <string name="system_region_aus">AUS</string>
-    <string name="system_region_chn">CHN</string>
-    <string name="system_region_kor">KOR</string>
-    <string name="system_region_twn">TWN</string>
 
     <!-- Language names -->
     <string name="language_japanese">Japoński (日本語)</string>
@@ -754,17 +730,6 @@
     <string name="anaglyph">Analogiczny</string>
     <string name="interlaced">Naprzemienny</string>
     <string name="reverse_interlaced">Odwrócony Obraz</string>
-
-    <!-- Graphics API names -->
-    <string name="opengles">OpenGLES</string>
-    <string name="vulkan">Vulkan</string>
-
-    <!-- Texture filter names -->
-    <string name="anime4k">Anime4K</string>
-    <string name="bicubic">Bicubic</string>
-    <string name="scaleforce">ScaleForce</string>
-    <string name="xbrz">xBRZ</string>
-    <string name="mmpx">MMPX</string>
 
     <!-- Texture Sampling names -->
     <string name="game_controlled">Kontrolowane przez grę</string>

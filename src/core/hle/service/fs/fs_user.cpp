@@ -1,7 +1,9 @@
-// Copyright Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the license.txt file included.
+// Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
+#include <boost/serialization/string.hpp>
+#include <boost/serialization/unordered_map.hpp>
 #include <cryptopp/aes.h>
 #include <cryptopp/cmac.h>
 #include <cryptopp/modes.h>
@@ -106,8 +108,11 @@ void FS_USER::OpenFile(Kernel::HLERequestContext& ctx) {
             async_data->file =
                 archives.OpenFileFromArchive(async_data->archive_handle, async_data->file_path,
                                              async_data->mode, async_data->attributes);
-            const auto time_took = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            auto time_took = std::chrono::duration_cast<std::chrono::nanoseconds>(
                 std::chrono::steady_clock::now() - async_data->pre_timer);
+            if (Settings::values.deterministic_async_operations) {
+                time_took = std::chrono::nanoseconds(0);
+            }
             return static_cast<s64>(((async_data->file.second > time_took)
                                          ? (async_data->file.second - time_took)
                                          : std::chrono::nanoseconds())
@@ -219,8 +224,11 @@ void FS_USER::OpenFileDirectly(Kernel::HLERequestContext& ctx) {
                 archives.OpenFileFromArchive(*async_data->archive_handle, async_data->file_path,
                                              async_data->mode, async_data->attributes);
             archives.CloseArchive(*async_data->archive_handle);
-            const auto time_took = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            auto time_took = std::chrono::duration_cast<std::chrono::nanoseconds>(
                 std::chrono::steady_clock::now() - async_data->pre_timer);
+            if (Settings::values.deterministic_async_operations) {
+                time_took = std::chrono::nanoseconds(0);
+            }
             return static_cast<s64>(((async_data->file.second > time_took)
                                          ? (async_data->file.second - time_took)
                                          : std::chrono::nanoseconds())
@@ -1716,7 +1724,7 @@ void FS_USER::RegisterProgramInfo(u32 process_id, u64 program_id, const std::str
     }
 
     program_info_map.insert_or_assign(process_id, ProgramInfo{program_id, media_type});
-    if (media_type == MediaType::GameCard) {
+    if (media_type == MediaType::GameCard && filepath != "") {
         current_gamecard_path = filepath;
     }
 }
@@ -1761,20 +1769,15 @@ ResultVal<u16> FS_USER::GetSpecialContentIndexFromGameCard(u64 title_id, Special
 
 ResultVal<u16> FS_USER::GetSpecialContentIndexFromTMD(MediaType media_type, u64 title_id,
                                                       SpecialContentType type) {
-    if (type > SpecialContentType::DLPChild) {
-        // TODO(B3N30): Find correct result code
-        return ResultUnknown;
-    }
-
-    std::string tmd_path = AM::GetTitleMetadataPath(media_type, title_id);
-
-    FileSys::TitleMetadata tmd;
-    if (tmd.Load(tmd_path) != Loader::ResultStatus::Success || type == SpecialContentType::Update) {
+    if (type > SpecialContentType::DLPChild || type == SpecialContentType::Update) {
         // TODO(B3N30): Find correct result code
         return ResultUnknown;
     }
 
     // TODO(B3N30): Does real 3DS check if content exists in TMD?
+    if(! AM::TitleContentExists(media_type, title_id, static_cast<u16>(type) - 1, false)){
+        return ResultUnknown;
+    }
 
     switch (type) {
     case SpecialContentType::Manual:
@@ -1925,6 +1928,9 @@ void Service::FS::FS_USER::serialize(Archive& ar, const unsigned int) {
     ar& boost::serialization::base_object<Kernel::SessionRequestHandler>(*this);
     ar & priority;
     ar & secure_value_backend;
+    ar & program_info_map;
+    ar& FileUtil::Path::make(current_gamecard_path);
+    ar & product_info_map;
 }
 
 void InstallInterfaces(Core::System& system) {
